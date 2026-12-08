@@ -1,0 +1,40 @@
+name: publish
+
+# 用 npm 的 **Trusted Publishing (OIDC)** 发布：不需要任何 token，也不需要 OTP。
+# 前置（一次性，在 npmjs.com 上做）：
+#   Package → Settings → Trusted publishing → Add publisher → GitHub Actions
+#   填：owner = DerekZhangbj，repository = dsh-compaction-selective，
+#       workflow filename = publish.yml，environment 留空
+#
+# 之后每次推一个 v* tag 就会自动发布，并附带 provenance 证明。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write # 关键：OIDC 换取 npm 的一次性发布凭据
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      # npm >= 11.5 才支持 trusted publishing
+      - name: npm version
+        run: npm --version
+
+      - name: tests
+        run: npm test
+
+      - name: publish
+        run: npm publish --access public --provenance
