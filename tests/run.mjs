@@ -932,5 +932,41 @@ group('15. commandUi 贡献（＋ 菜单 → 指令）');
 	ok('前缀不再误伤：真实区间可以规划', planned.ok === true, planned.ok ? '' : `${planned.reason}: ${planned.detail}`);
 }
 
+
+// ── 系统提示带 turn=1（日志实测）：起点必须自动跳过它 ──
+{
+	const { planFold } = await import('../lib/plan.js');
+	const events = [
+		{ seq: 0, type: 'system/message', data: { turn: 1, message: { role: 'system', content: [] } } },
+		{ seq: 1, type: 'turn/start', data: { turn: 1 } },
+		{ seq: 2, type: 'message', data: { turn: 1, role: 'user', message: { role: 'user', content: [] } } },
+		{ seq: 3, type: 'turn/end', data: { turn: 1, reason: 'stop' } },
+		{ seq: 4, type: 'turn/start', data: { turn: 2 } },
+		{ seq: 5, type: 'message', data: { turn: 2, role: 'user', message: { role: 'user', content: [] } } },
+		{ seq: 6, type: 'turn/end', data: { turn: 2, reason: 'stop' } },
+		{ seq: 7, type: 'turn/start', data: { turn: 3 } },
+		{ seq: 8, type: 'message', data: { turn: 3, role: 'user', message: { role: 'user', content: [] } } },
+		{ seq: 9, type: 'turn/end', data: { turn: 3, reason: 'stop' } },
+	];
+	const surfaceSeqs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+	const session = { id: 'S-sys', seq: events.length, eventAt: (index) => events[index], surface: { nodes: surfaceSeqs } };
+	const measurement = { totalTokens: 200000, nodes: surfaceSeqs.map(() => ({ tokens: 2000 })) };
+	const outlineTurns = [
+		{ turn: 1, tokens: 8000, open: false },
+		{ turn: 2, tokens: 8000, open: false },
+		{ turn: 3, tokens: 8000, open: false },
+	];
+
+	// ① 从第 1 轮开始（区间覆盖系统提示所在的节点）→ 必须把起点推过 system 节点
+	const planned = planFold({ session, measurement, outlineTurns, args: { from_turn: 1, to_turn: 3 }, config: DEFAULTS });
+	ok('起点自动跳过系统提示（不再交给引擎去撞 node 0）', planned.ok === true && planned.startIdx > 0, planned.ok ? `startIdx=${planned.startIdx}` : `${planned.reason}: ${planned.detail}`);
+	ok('起点不落在表面第 0 个节点（系统提示）', planned.ok === true && planned.startSeq !== surfaceSeqs[0], planned.ok ? String(planned.startSeq) : 'rejected');
+		ok('跳过数量被记录（0 也合法：平衡吸附可能已经跳过它）', planned.ok === true && typeof planned.skippedSystem === 'number', String(planned.skippedSystem));
+
+	// ② 只选第 1 轮 → 跳过系统提示后没有可压的内容 → 可操作的拒绝
+	const onlyFirst = planFold({ session, measurement, outlineTurns, args: { from_turn: 1, to_turn: 1 }, config: DEFAULTS });
+	ok('只选含系统提示的那一轮时给出可操作的拒绝', onlyFirst.ok === false, onlyFirst.ok ? 'ok=true' : `${onlyFirst.reason}: ${onlyFirst.detail}`);
+}
+
 console.log(`\n结果：${passed} 通过 / ${failed} 失败`);
 assert.ok(failed === 0, `${failed} 项断言失败`);
