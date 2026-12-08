@@ -50,3 +50,24 @@
 - 因此 README 里的截图是中文界面，英文 README 中已注明。
 - 若要支持英文界面：客户端可注入 `locale` 服务（`ctx.locale`），按当前语言选字符串；
   工作量集中在 `lib/client.js` 的文案表与 `lib/index.js` 的审批卡文案。
+
+---
+
+## 5. 截断会话日志会丢"压缩影子"（2026-12 事故）
+
+**症状**：会话加载报 `SessionFormatError: compaction cannot shadow the protected system head`。
+
+**成因**：一次**失败的**手动压缩也会往日志写 `compaction/start` + `compaction/summary` +
+检查点 `user/message`，提交被拒后只留下 `compaction/end`(带 error)。那条检查点消息落在表面最前面，
+重建表面时就等于"压缩试图覆盖系统提示"，于是**整份日志被判损坏、会话打不开**。
+
+**修法（帧级截断）**：日志是多帧 zstd（每次 append 一帧），把第一帧「含坏压缩记录」及之后所有帧删掉即可。
+脚本：`scripts/repair-session-log.mjs`（dry-run 默认，`--apply` 才写；写前自动备份到
+`dsh-plugins/_backup/<session>/pre-repair.*.zstd`，写后复验每一帧可解压、无悬挂 `compaction/start`）。
+
+**⚠ 副作用（我踩过）**：截断后宿主会用**剩余事件重建表面**，之前"已压缩"的轮次可能**重新可见**
+（本例：340 节点/43 轮 → 473 节点/60 轮）。数据没丢，只是压缩影子不再生效。
+**处置**：用修好的插件把多出来的那段重新压一次即可（前提是区间里不再包含系统节点）。
+
+**根治**：`lib/plan.js` 的 `skipSystemPrefix` 保证区间起点推过开头的 `system/message` 节点，
+系统提示从结构上不可能进入选区的表面区间。
