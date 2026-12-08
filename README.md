@@ -1,6 +1,7 @@
 # dsh-compaction-selective
 
-**Human-directed selective compaction for DeepSeek Harness (DSH).**
+**Precise context management for DeepSeek Harness** — compact *exactly* the span of finished turns
+you choose, instead of letting automatic compaction start from the oldest one.
 
 DSH's built-in compaction always folds *the oldest span*, and `/compact` accepts no arguments.
 But the span you usually want to get rid of is a *recent* side branch — a debugging detour, a dead-end
@@ -9,8 +10,9 @@ compact**, and exactly that span is folded into one summary.
 
 Built on DeepSeek Harness — an unofficial community plugin, not affiliated with or endorsed by DeepSeek.
 
-由人指定「压缩哪几轮」的 DeepSeek Harness 插件——把已经结束的一段对话折成一条摘要，
-而不是只能让系统挑最老的那段。工具调用、输入框面板、`+` 菜单三个入口，执行前必须人工确认。
+**精准上下文管理**：上下文越长，模型越容易跑偏、每次请求也越贵；而自动压缩只会砍**最老**的一段，
+偏偏你想扔的常常是**最近**那段（一次排障、一段走不通的问答、一堆工具输出）。
+这个插件让你**指定压缩哪几轮**——工具调用、输入框面板、`+` 菜单三个入口，执行前必须人工确认。
 
 **English** | [简体中文](README.zh.md)
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-compaction-selective",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "private": false,
   "description": "Human-directed selective compaction for DeepSeek Harness: fold an explicitly requested span of earlier turns (recent or arbitrary) into one summary, with a mandatory approval prompt and a fold-shaped summary template.",
   "type": "module",
@@ -11,7 +11,9 @@
     "deepseek-harness",
     "compaction",
     "context-engineering",
-    "plugin"
+    "plugin",
+    "context-window",
+    "token-optimization"
   ],
   "files": [
     "lib/",
@@ -22,7 +24,7 @@
     "LICENSE",
     "README.zh.md",
     "scripts/",
-    "docs/"
+    "docs/*.md"
   ],
   "exports": {
     ".": {
