@@ -895,5 +895,42 @@ group('15. commandUi 贡献（＋ 菜单 → 指令）');
 	}
 	ok(`每个 T( 字面量都在英文表里（共 ${seen.size} 个）`, missing.length === 0, missing.slice(0, 6).join(' | '));
 }
+
+// ── 前缀归属：系统提示 / 压缩摘要不得被算作某一轮 ──
+{
+	// 事件流：系统提示 → 第 96 轮 → 结束后追加的压缩摘要（旧实现会把它算成 96 轮）
+	const events = [
+		{ seq: 0, type: 'message', data: { role: 'system', message: { role: 'system', content: [] } } },
+		{ seq: 1, type: 'turn/start', data: { turn: 96 } },
+		{ seq: 2, type: 'message', data: { role: 'user', turn: 96, message: { role: 'user', content: [] } } },
+		{ seq: 3, type: 'turn/end', data: { turn: 96, reason: 'stop' } },
+		{ seq: 4, type: 'compaction/summary', data: {} },
+	];
+	const surfaceSeqs = [0, 1, 2, 3, 4];
+	const turns = attributeTurns(events, surfaceSeqs);
+	ok('轮次结束后出现的节点不继承轮号', turns[4] === null, JSON.stringify(turns));
+	ok('系统提示节点不归属任何轮次', turns[0] === null, JSON.stringify(turns));
+	ok('轮次窗口内的节点正常归属', turns[2] === 96, JSON.stringify(turns));
+
+	// 用这段表面跑一次真实 planFold：选 96 这一段必须成功，而不是撞 SYSTEM_HEAD
+	const { planFold } = await import('../lib/plan.js');
+	// collectEvents 需要 seq + eventAt 两个入口（不是 raw.events）
+	const session = {
+		id: 'S-prefix',
+		seq: events.length,
+		eventAt: (index) => events[index],
+		surface: { nodes: surfaceSeqs },
+	};
+	const measurement = { totalTokens: 20000, nodes: [0, 9000, 9000, 0, 9000].map((tokens) => ({ tokens })) };
+	const planned = planFold({
+		session,
+		measurement,
+		outlineTurns: [{ turn: 96, tokens: 18000, open: false }],
+		args: { from_turn: 96, to_turn: 96 },
+		config: DEFAULTS,
+	});
+	ok('前缀不再误伤：真实区间可以规划', planned.ok === true, planned.ok ? '' : `${planned.reason}: ${planned.detail}`);
+}
+
 console.log(`\n结果：${passed} 通过 / ${failed} 失败`);
 assert.ok(failed === 0, `${failed} 项断言失败`);
