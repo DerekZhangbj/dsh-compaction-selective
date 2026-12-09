@@ -16,6 +16,19 @@ Built on DeepSeek Harness — an unofficial community plugin, not affiliated wit
 
 **English** | [简体中文](README.zh.md)
 
+## The 30-second version
+
+|  | Built-in compaction | This plugin |
+|---|---|---|
+| **Which span** | always the **oldest** prefix | **exactly the finished turns you name** |
+| **Who decides** | the engine | you — or the model on your instruction, with a confirmation card |
+| **When it can run** | on its own trigger, or `/compact` (no arguments) | any time the agent is idle: composer panel, `+` menu, or the model tool |
+| **Bottom line** | — | **the decision moves back to you, and nothing is folded before you confirm** |
+
+> One sentence: built-in compaction asks *"may I tidy up?"*; this asks *"which part do you want gone?"*
+
+---
+
 ---
 
 ## Screenshots
