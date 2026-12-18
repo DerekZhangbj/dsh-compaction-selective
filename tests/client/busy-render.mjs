@@ -146,6 +146,16 @@ const results = []
 		results.push(['英文下快捷按钮不再含“轮”', !labels.includes('轮'), labels.slice(0, 100)])
 		results.push(['英文下快捷按钮含 turn', labels.includes('turn'), labels.slice(0, 100)])
 	}
+
+// ── 轮次表不再截断（曾硬编码 slice(-20)：55 轮的会话只列 20 行）──
+{
+	const manyTurns = Array.from({ length: 25 }, (_, i) => ({ turn: i + 1, tokens: 1000 + i, foldable: true, prompt: 'p' + (i + 1), response: '' }))
+	const state = { ...FAKE_STATE, session: { ...FAKE_STATE.session, turns: manyTurns } }
+	const all = texts(render({ ...base, 2: state }))
+	const rowTexts = all.filter((t) => /^#\d+$/.test(t))
+	results.push(['轮次表显示全部轮次', rowTexts.includes('#1') && rowTexts.includes('#25') && rowTexts.length >= 25, 'rows=' + rowTexts.length])
+}
+
 let failed = 0
 for (const [name, pass] of results) {
 	console.log(`  ${pass ? '✔' : '✘'} ${name}`)
