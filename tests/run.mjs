@@ -19,6 +19,7 @@ import {
 	resolveCompaction,
 	resolveTurnArgs,
 	runFold,
+	rootAgents,
 } from '../lib/index.js';
 import {
 	REASON,
@@ -606,8 +607,15 @@ group('12. runFold 返回值过 output.schema（宿主那句 value.reason must b
 	/** 取宿主的 schema 校验器：它在包里，但没走 exports 映射，所以按包根拼路径。 */
 	let validate = null;
 	try {
-		const pkgUrl = import.meta.resolve('@deepseek-ai/dsh-tools/package.json');
-		validate = (await import(new URL('./lib/types/json-schema.js', pkgUrl).href)).validateJsonSchemaValue;
+		// 0.2.2-rc.2 起 dsh-tools/lib/types/json-schema.js 子路径被移除（package-export-cleanup）；
+		// validateJsonSchemaValue 仍从包根导出。旧版本包根没有它 → 回退深层路径。
+		const toolsModule = await import('@deepseek-ai/dsh-tools');
+		if (typeof toolsModule.validateJsonSchemaValue === 'function') {
+			validate = toolsModule.validateJsonSchemaValue;
+		} else {
+			const pkgUrl = import.meta.resolve('@deepseek-ai/dsh-tools/package.json');
+			validate = (await import(new URL('./lib/types/json-schema.js', pkgUrl).href)).validateJsonSchemaValue;
+		}
 	} catch (error) {
 		console.log(`     无法取得宿主校验器：${error.message}`);
 	}
@@ -966,6 +974,18 @@ group('15. commandUi 贡献（＋ 菜单 → 指令）');
 	// ② 只选第 1 轮 → 跳过系统提示后没有可压的内容 → 可操作的拒绝
 	const onlyFirst = planFold({ session, measurement, outlineTurns, args: { from_turn: 1, to_turn: 1 }, config: DEFAULTS });
 	ok('只选含系统提示的那一轮时给出可操作的拒绝', onlyFirst.ok === false, onlyFirst.ok ? 'ok=true' : `${onlyFirst.reason}: ${onlyFirst.detail}`);
+}
+
+// ── 0.3.0：agents.list() 取代 roots()（升级指南 subagent-runtime-ownership）──
+{
+	const root = { id: 'A-root', session: { header: { origin: 'user' } } };
+	const sub = { id: 'B-sub', session: { header: { origin: 'subagent' } } };
+	const modern = { list: () => [root, sub] };
+	const legacy = { roots: () => [root] };
+	ok('rootAgents 用 list() 并过滤子智能体', rootAgents(modern).length === 1 && rootAgents(modern)[0] === root, JSON.stringify(rootAgents(modern).map((a) => a.id)));
+	ok('旧版 roots() 回退仍然可用', rootAgents(legacy).length === 1 && rootAgents(legacy)[0] === root);
+	ok('没有枚举方法时返回空数组', Array.isArray(rootAgents({})) && rootAgents({}).length === 0);
+	ok('agents 为空也不抛', rootAgents(undefined).length === 0 && rootAgents(null).length === 0);
 }
 
 console.log(`\n结果：${passed} 通过 / ${failed} 失败`);

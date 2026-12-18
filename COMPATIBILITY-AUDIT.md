@@ -148,3 +148,14 @@
 **这也是向上游要 API 的最强论据**：桌面端用户**根本无法**像 CLI 那样打补丁，官方入口是唯一可持续方案。
 
 **顺带**：`engines.dsh: ">=0.2.0-rc.2 <0.3.0"` 放行了 0.2.2-rc.1；该版本**未做源码级审计**，但这次实机证据（加载 + 服务面命中 + 模板安装 + API 200）已覆盖主要路径。
+
+
+## 0.3.0-rc.4 升级检查（2026-12-18）
+
+- 运行版本 `dsh --version` = **0.3.0-rc.4**；桌面端 exe 0.3.0.0 / asar mtime 12-17 20:00，升级也已到位。
+- **已改（真破坏）**：`ctx.agents.roots()` 在 0.2.1-rc.3 起被移除（升级指南 `v0.2.1-rc.3/subagent-runtime-ownership`）。插件此前三处用 `typeof ctx.agents?.roots === 'function'` 静默降级 → “活跃会话清单”为空、无 sessionId 时永远报“当前没有活跃会话”。现改用 `ctx.agents.list()` 并过滤 `agent.session.header.origin !== 'subagent'`，旧版回退 `roots()`（新增 4 条断言）。
+- **已改（仅测试）**：`@deepseek-ai/dsh-tools/lib/types/json-schema.js` 子路径在 0.2.2-rc.2 被移除（`package-export-cleanup`）；`validateJsonSchemaValue` 改从包根导入（旧版回退深层路径）。
+- **弃用但可用**：`sessionProjections.stateOf(session, 'turnOutline')` 0.3 起标 deprecated（首次读会 warn），仍工作；turnOutline 的宿主包现为 `dsh-session-turn-outline`。
+- **无破坏**：`defineTool`、`dsh-llm` 导出、`userQuestions.askTimed`、`tokenMeter.measure`、`agentPresets.serviceFor` 均在。`webServer` 路由现在默认需要鉴权（浏览器同源 cookie 正常；裸 token 查询 401 属预期）。
+- **桌面端仍未“完整适配”**：0.3.0-rc.4 的 `CompactionEngine` 仍只有 `compactIfNeeded` / `compactNow` / `compactRegion`（后者要求 open turn，`owner: "current-turn"`）；`/compact` 仍 no arguments。asar 中 `compactRange` 命中 0 次 → 本地补丁无法落盘。桌面端依旧是“工具路径可用、面板折叠禁用并解释原因”。
+- 测试：升级前 137 通过 / 1 失败（validate 导入）→ 修复后 147 → 补 rootAgents 断言后 **151 通过 / 0 失败**。
