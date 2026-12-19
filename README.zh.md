@@ -120,7 +120,7 @@ npm add dsh-compaction-selective@0.1.8
 
 ## 兼容性
 
-**支持范围：DSH `0.2.0` – `0.3.0`。**
+**支持范围：DSH `0.2.3` – `0.3.0`。**
 
 | 版本 | 状态 |
 |---|---|
@@ -130,7 +130,7 @@ npm add dsh-compaction-selective@0.1.8
 | `0.2.2-rc.1` | 实机验证（桌面端：加载正常、`agentPresets.serviceFor` 定位命中、摘要模板生效、HTTP 200） |
 | `0.3.0-rc.4` | 已适配：`agents.list()` 取代已移除的 `agents.roots()`；离线套件（151 项断言）在随附的 0.3.0-rc.4 包上通过；web 宿主能加载插件并捕获实例——真实压缩尚待确认 |
 
-声明区间：`engines.dsh: ">=0.2.0-rc.2 <0.4.0-0"`。DSH 0.2.1 起有 `engines.dsh` 闸门，优先级高于
+声明区间：`engines.dsh: ">=0.2.3 <0.4.0-0"`。DSH 0.2.1 起有 `engines.dsh` 闸门，优先级高于
 `peerDependencies`；不满足会**拦截安装**（上游提供 `dsh plugin allow-version` 做精确豁免）。
 
 插件依赖的是「代码里有、但未冻结成 API」的契约（槽位契约、`compactRegion`、`dsh.bundle.patch`、`dsh.client`）。

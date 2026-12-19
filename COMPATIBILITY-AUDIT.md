@@ -159,3 +159,12 @@
 - **无破坏**：`defineTool`、`dsh-llm` 导出、`userQuestions.askTimed`、`tokenMeter.measure`、`agentPresets.serviceFor` 均在。`webServer` 路由现在默认需要鉴权（浏览器同源 cookie 正常；裸 token 查询 401 属预期）。
 - **桌面端仍未“完整适配”**：0.3.0-rc.4 的 `CompactionEngine` 仍只有 `compactIfNeeded` / `compactNow` / `compactRegion`（后者要求 open turn，`owner: "current-turn"`）；`/compact` 仍 no arguments。asar 中 `compactRange` 命中 0 次 → 本地补丁无法落盘。桌面端依旧是“工具路径可用、面板折叠禁用并解释原因”。
 - 测试：升级前 137 通过 / 1 失败（validate 导入）→ 修复后 147 → 补 rootAgents 断言后 **151 通过 / 0 失败**。
+
+## 0.1.17 — 路由准入（awesome-dsh-plugin 披露意见，2026-12-19）
+
+awesome-dsh-plugin 合并条目后在 `f8935b0c53` 中给描述补了「注：注册了未接入 DSH 路由准入的 HTTP 路由」，原因是条目声明的 `engines.dsh` 下界仍在路由准入之前（0.2.2-rc.2 起 `WebServer.register` 才有 `auth`，默认 `required`；更早的版本没有这个字段，路由是匿名的）。
+
+- `lib/host-api.js`：`webServer.register` 显式写 `auth: 'required'`（不再依赖新版本的默认值）。
+- `package.json`：`engines.dsh` → `>=0.2.3 <0.4.0-0`，排除没有路由准入的旧版本。
+- 测试：新增断言「路由显式声明 auth: required」→ 152 通过 / 0 失败。
+- 随后向上游目录提交更新，请求移除那条提示。

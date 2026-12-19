@@ -551,6 +551,7 @@ group('11. apply 装配（注册工具 + 安装摘要模板）');
 	expect('注册了 compact_turns', registered.length === 1 && registered[0].name === 'compact_turns', JSON.stringify(registered.map((d) => d.name)));
 	expect('apply 没有告警（有服务面时，preset 模块缺失属预期）', logs.every((line) => line.startsWith('info:')), logs.join(' | '));
 	expect('preset 缺失的说明指向服务面', logs.some((line) => line.includes('preset=服务面') || line.includes('preset=ok')), logs.join(' | '));
+	expect('路由显式声明 auth: required（0.2.2-rc.2 起的路由准入）', routes.length === 1 && routes[0].auth === 'required', routes[0]?.auth);
 	expect('注册了 /compaction-selective 路由', routes.length === 1 && routes[0].path === '/compaction-selective' && routes[0].kind === 'prefix', JSON.stringify(routes.map((r) => r.path)));
 	expect('宿主侧**不**注册 /fold 命令（由客户端 commandUi 贡献独占这个名字，同名会让候选合成报错）', commands.length === 0, JSON.stringify(commands.map((c) => c.name)));
 	expect('挂了 internal/service 与 agent/pre-step 两个钩子', listeners.map((l) => l.name).sort().join(',') === 'agent/pre-step,internal/service', listeners.map((l) => l.name).join(','));

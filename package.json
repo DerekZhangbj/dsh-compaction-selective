@@ -1,6 +1,6 @@
 {
   "name": "dsh-compaction-selective",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "private": false,
   "description": "Human-directed selective compaction for DeepSeek Harness: fold an explicitly requested span of earlier turns (recent or arbitrary) into one summary, with a mandatory approval prompt and a fold-shaped summary template.",
   "type": "module",
@@ -40,7 +40,7 @@
   },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.0-rc.2 <0.4.0-0"
+    "dsh": ">=0.2.3 <0.4.0-0"
   },
   "dsh": {
     "bundle": {
