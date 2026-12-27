@@ -24,6 +24,8 @@
   2026-12-27 观察：desktop profile 里的 `dsh-tools` / `dsh-llm` / `dsh-agent-preset-registry` 还是 0.3.0-rc.4，
   而插件自己的 `node_modules` 已是 0.4.0-rc.1 — 升级时记得把 profile 里这几份也对齐。
 
+- **2026-12-27 22:27 桌面端实机验证**：同一会话上用面板按钮与 `+ → 指令 → 选择性压缩` 各成功压缩一次（会话日志里两对 `compaction/start`→`compaction/end`，seq 4327→4331 与 4332→4336）。dsh-tools/dsh-llm/dsh-agent-preset-registry 在 desktop profile 仍标 0.3.0-rc.4，但实际运行正常。
+
 > 需要在 upstream 讨论里解释时，直接引用 `docs/UPSTREAM-REPLY.md`。
 
 ## 2. `engines.dsh` 是安装闸门，不是文档

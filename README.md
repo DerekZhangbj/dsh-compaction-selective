@@ -140,7 +140,7 @@ page). Effective config = built-in defaults < `config:` on the bundle row < sett
 | `0.2.1-rc.2` | verified on a live install (client-path fold: 49 nodes, ~28.8k tokens released) |
 | `0.2.2-rc.1` | verified on a live install (desktop app: loads, `agentPresets.serviceFor` resolution, fold template active, HTTP 200) |
 | `0.3.0-rc.4` | adapted: `agents.list()` replaces the removed `agents.roots()`; the offline suite (151 assertions) passes against the shipped 0.3.0-rc.4 packages; the web host loads the plugin and captures compaction instances |
-| `0.4.0-rc.1` | adapted: upstream `BasicCompactionEngine.compactRange` + `routedBudgets()` now drive the idle-span fold on Web **and** Desktop (no local patch; `app.asar` ships both); 156 offline assertions pass against the shipped packages; web host loads the plugin, resolves the engine and installs the fold template |
+| `0.4.0-rc.1` | verified on live installs (2026-12-27): upstream `BasicCompactionEngine.compactRange` + `routedBudgets()` drive the idle-span fold on Web **and** Desktop (no local patch; `app.asar` ships both) — real folds confirmed on Web (panel) and on Desktop (panel **and** `+` menu); 156 offline assertions pass against the shipped packages |
 
 Declared range: `engines.dsh: ">=0.2.3 <0.5.0-0"`. DSH 0.2.1 introduced an `engines.dsh` gate that
 takes precedence over `peerDependencies`; an unsatisfied range blocks installation (upstream offers
