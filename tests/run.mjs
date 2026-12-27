@@ -763,6 +763,48 @@ group('14. host-api：state / config / fold');
 	const noPatch = { ...deps, resolveEngine: () => ({ compactRegion: async () => ({}) }) };
 	const missing = await foldSession({ ctx, deps: noPatch, body: { sessionId: 'S1', recent_turns: 2, confirm: true } });
 	ok('补丁缺失时明确报 NO_PATCH 并给出修复脚本', missing.body.reason === 'NO_PATCH' && missing.body.message.includes('apply-compaction-patch.ps1'), JSON.stringify(missing.body));
+	// 0.4 现代引擎分支：上游 BasicCompactionEngine 自带 compactRange(start,end,agent,options,signal) + routedBudgets(session)
+	{
+		const calls = [];
+		const sessions = { flush: async (session) => { calls.push({ flushed: session }); return true; } };
+		const modernEngine = {
+			// 引擎自己的 ctx 注入了 sessions
+			ctx: { sessions },
+			routedBudgets: (session) => ({ quoteTokens: 900, quoteBeforeSummary: true, includeFailedToolCalls: false, maxSummaryOmissions: 2, toolResultLimits: { maxChars: 4000 } }),
+			compactRange: async (start, end, a, options, signal) => {
+				calls.push({ start, end, a, options, signal });
+				await options.flush?.();
+				return { shadowedRange: { start, end }, shadowedSeqs: [1, 2], shadowedTokenCount: 4321, summarySeq: 77 };
+			},
+		};
+		// 模拟 Cordis 插件作用域：直接读 ctx.sessions 会抛（inject 里没有 sessions）
+		const guardedCtx = {
+			agents: { get: (id) => (id === 'S1' ? maintenanceAgent : undefined), roots: () => [maintenanceAgent] },
+			get: (name) => (name === 'sessions' ? sessions : undefined),
+			get sessions() { throw new Error('cannot get property "sessions" without inject'); },
+		};
+		let maintenanceRuns = 0;
+		const maintenanceAgent = {
+			id: 'S1', session: sFold, options: {},
+			runMaintenance: async (task) => { maintenanceRuns += 1; return task(new AbortController().signal); },
+		};
+		maintenanceAgent.ctx = makeScope({ compaction: modernEngine });
+		const modernDeps = {
+			...deps,
+			resolveAgent: (sessionId) => (sessionId === undefined || sessionId === 'S1' ? { agent: maintenanceAgent } : { agent: undefined, error: 'nope' }),
+			resolveEngine: () => modernEngine,
+		};
+		const out = await foldSession({ ctx: guardedCtx, deps: modernDeps, body: { sessionId: 'S1', recent_turns: 2, confirm: true } });
+		const call = calls.find((c) => c.options !== undefined);
+		ok('0.4 现代引擎分支：确认后经 runMaintenance 调 compactRange 并返回成功', out.body.status === 'compacted' && out.body.turnsLabel === '4-5' && out.body.shadowedTokens === 4321 && out.body.summarySeq === 77 && maintenanceRuns === 1, JSON.stringify(out.body));
+		ok('现代分支 options: owner=null + stability=selected-span + 透传 routedBudgets', call !== undefined && call.options.owner === null && call.options.stability === 'selected-span' && call.options.quoteTokens === 900 && call.options.quoteBeforeSummary === true && call.options.maxSummaryOmissions === 2 && call.options.toolResultLimits.maxChars === 4000, JSON.stringify(call?.options));
+		ok('现代分支拿到 AbortSignal 且 flush 用到了 engine.ctx.sessions（不碰会抛的 ctx.sessions）', call?.signal instanceof AbortSignal && typeof call?.options?.flush === 'function' && calls.some((c) => c.flushed === sFold), JSON.stringify(calls.map((c) => Object.keys(c))));
+		// runMaintenance 抛 busy（空闲态被占）→ 应映射为 BUSY 而不是抛
+		const busyAgent = { ...maintenanceAgent, runMaintenance: async () => { const e = new Error('manual compaction requires an idle agent with no waking queued work'); e.code = 'busy'; throw e; } };
+		const busyOut = await foldSession({ ctx: guardedCtx, deps: { ...modernDeps, resolveAgent: () => ({ agent: busyAgent }) }, body: { sessionId: 'S1', recent_turns: 2, confirm: true } });
+		ok('现代分支 runMaintenance 抛 busy → 映射为 failed/BUSY（不抛）', busyOut.body.status === 'failed' && busyOut.body.reason === 'BUSY', JSON.stringify(busyOut.body));
+	}
+
 	// 响应辅助
 	{
 		const chunks = [];

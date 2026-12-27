@@ -71,14 +71,15 @@ Original events are never deleted: the span stays in the session log and the sum
 | Composer button / panel (overview, turn table) | ✅ | ✅ |
 | `+` menu → 指令 → 选择性压缩 | ✅ | ✅ (hidden when unsupported) |
 | Fold-shaped summary template | ✅ | ✅ |
-| **Idle-span compaction from panel/menu** | ✅ *(needs a 15-line local patch)* | ❌ *(core is packed in `app.asar`)* |
+| **Idle-span compaction from panel/menu** | ✅ *(built into DSH 0.4.0-rc.1+; 0.2.3–0.3.x needs the local patch)* | ✅ *(built into DSH 0.4.0-rc.1+)* |
 
-That last row is an **upstream API gap**, not a plugin bug: DSH exposes `compactNow` (idle, but the span
-is chosen for you) and `compactRegion` (explicit span, but only while a turn is open). The combination —
-*idle + explicit span* — has no public entry point yet. On a CLI install we bridge it with
-`patches/apply-compaction-patch.ps1`; on the desktop app the core is packed inside `app.asar` and cannot
-be patched. When unsupported, the plugin **disables the actions and tells you to use the conversation
-form instead** — it never leaves you clicking into an error.
+That last row used to be an **upstream API gap**: DSH exposed `compactNow` (idle, but the span is
+chosen for you) and `compactRegion` (explicit span, but only while a turn is open). **DSH 0.4.0-rc.1
+closes the gap** — `BasicCompactionEngine` now ships `compactRange(start, end, agent, options, signal)`
+with `routedBudgets(session)`, so the plugin drives the idle + explicit-span fold on both Web and Desktop
+with no patch. On DSH 0.2.3 – 0.3.x the CLI install still needs `patches/apply-compaction-patch.ps1` and
+the desktop app there is unsupported; when unsupported, the plugin **disables the actions and tells you
+to use the conversation form instead** — it never leaves you clicking into an error.
 
 ## Install
 
@@ -86,7 +87,7 @@ form instead** — it never leaves you clicking into an error.
 
 ```text
 cd ~/.dsh/profiles/<profile>
-npm add dsh-compaction-selective@0.1.8
+npm add dsh-compaction-selective@0.1.18
 # then add "dsh-compaction-selective" to dsh.profile.bundles in that profile's package.json
 ```
 
@@ -130,7 +131,7 @@ page). Effective config = built-in defaults < `config:` on the bundle row < sett
 
 ## Compatibility
 
-**Supported: DSH `0.2.3` – `0.3.0`.**
+**Supported: DSH `0.2.3` – `0.4.0`.**
 
 | Version | Status |
 |---|---|
@@ -138,9 +139,10 @@ page). Effective config = built-in defaults < `config:` on the bundle row < sett
 | `0.2.1-alpha.1 … 0.2.1-rc.2` | audited against upstream source (zero breaking changes inside that window) |
 | `0.2.1-rc.2` | verified on a live install (client-path fold: 49 nodes, ~28.8k tokens released) |
 | `0.2.2-rc.1` | verified on a live install (desktop app: loads, `agentPresets.serviceFor` resolution, fold template active, HTTP 200) |
-| `0.3.0-rc.4` | adapted: `agents.list()` replaces the removed `agents.roots()`; the offline suite (151 assertions) passes against the shipped 0.3.0-rc.4 packages; the web host loads the plugin and captures compaction instances — a live fold on this release is still to be confirmed |
+| `0.3.0-rc.4` | adapted: `agents.list()` replaces the removed `agents.roots()`; the offline suite (151 assertions) passes against the shipped 0.3.0-rc.4 packages; the web host loads the plugin and captures compaction instances |
+| `0.4.0-rc.1` | adapted: upstream `BasicCompactionEngine.compactRange` + `routedBudgets()` now drive the idle-span fold on Web **and** Desktop (no local patch; `app.asar` ships both); 156 offline assertions pass against the shipped packages; web host loads the plugin, resolves the engine and installs the fold template |
 
-Declared range: `engines.dsh: ">=0.2.3 <0.4.0-0"`. DSH 0.2.1 introduced an `engines.dsh` gate that
+Declared range: `engines.dsh: ">=0.2.3 <0.5.0-0"`. DSH 0.2.1 introduced an `engines.dsh` gate that
 takes precedence over `peerDependencies`; an unsatisfied range blocks installation (upstream offers
 `dsh plugin allow-version` for exact-version waivers).
 

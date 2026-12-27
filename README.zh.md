@@ -64,12 +64,9 @@
 | 输入框按钮 / 面板（概况、轮次表） | ✅ | ✅ |
 | `+` 菜单 → 指令 → 选择性压缩 | ✅ | ✅（不支持时自动隐藏） |
 | 「局部压缩」摘要模板 | ✅ | ✅ |
-| **面板/菜单里的「空闲态压缩」** | ✅（需要 15 行本地补丁） | ❌（核心打包在 `app.asar` 里） |
+| **面板/菜单里的「空闲态压缩」** | ✅（DSH 0.4.0-rc.1 起内置；0.2.3–0.3.x 需要本地补丁） | ✅（DSH 0.4.0-rc.1 起内置） |
 
-最后一行是**上游 API 缺口**，不是插件 bug：DSH 提供了 `compactNow`（空闲态，但区间由它自己挑）和
-`compactRegion`（能收显式区间，但要求有打开的轮次）。两者组合——**空闲 + 指定区间**——目前没有公开入口。
-在 CLI 安装上我们用 `patches/apply-compaction-patch.ps1` 桥接；桌面端的核心打包在 `app.asar` 里，无法打补丁。
-**不支持时会禁用按钮并提示改用对话指令**，不会让人点了才报错。
+最后一行曾是**上游 API 缺口**：DSH 提供了 `compactNow`（空闲态，但区间由它自己挑）和 `compactRegion`（能收显式区间，但要求有打开的轮次）。**DSH 0.4.0-rc.1 补上了它**：`BasicCompactionEngine` 现在自带 `compactRange(start, end, agent, options, signal)` 与 `routedBudgets(session)`，Web 与桌面端都能直接「空闲态折指定区间」，不再需要补丁。0.2.3 – 0.3.x 的 CLI 安装仍可用 `patches/apply-compaction-patch.ps1` 打补丁，桌面端在那些版本不支持；**不支持时会禁用按钮并提示改用对话指令**，不会让人点了才报错。
 
 ## 安装
 
@@ -77,7 +74,7 @@
 
 ```text
 cd ~/.dsh/profiles/<profile>
-npm add dsh-compaction-selective@0.1.8
+npm add dsh-compaction-selective@0.1.18
 # 然后在该 profile 的 package.json 里把 "dsh-compaction-selective" 加进 dsh.profile.bundles
 ```
 
@@ -120,7 +117,7 @@ npm add dsh-compaction-selective@0.1.8
 
 ## 兼容性
 
-**支持范围：DSH `0.2.3` – `0.3.0`。**
+**支持范围：DSH `0.2.3` – `0.4.0`。**
 
 | 版本 | 状态 |
 |---|---|
@@ -128,9 +125,10 @@ npm add dsh-compaction-selective@0.1.8
 | `0.2.1-alpha.1 … 0.2.1-rc.2` | 源码级审计（该窗口内无破坏性变更） |
 | `0.2.1-rc.2` | 实机验证（客户端路径压缩：49 节点，约释放 28.8k token） |
 | `0.2.2-rc.1` | 实机验证（桌面端：加载正常、`agentPresets.serviceFor` 定位命中、摘要模板生效、HTTP 200） |
-| `0.3.0-rc.4` | 已适配：`agents.list()` 取代已移除的 `agents.roots()`；离线套件（151 项断言）在随附的 0.3.0-rc.4 包上通过；web 宿主能加载插件并捕获实例——真实压缩尚待确认 |
+| `0.3.0-rc.4` | 已适配：`agents.list()` 取代已移除的 `agents.roots()`；离线套件（151 项断言）在随附的 0.3.0-rc.4 包上通过；web 宿主能加载插件并捕获实例 |
+| `0.4.0-rc.1` | 已适配：上游 `BasicCompactionEngine.compactRange` + `routedBudgets()` 驱动 Web **与桌面端**的空闲态压缩（无需本地补丁；`app.asar` 里两者都在）；156 项离线断言在随附包上通过；web 宿主加载插件、定位引擎并装上局部摘要模板 |
 
-声明区间：`engines.dsh: ">=0.2.3 <0.4.0-0"`。DSH 0.2.1 起有 `engines.dsh` 闸门，优先级高于
+声明区间：`engines.dsh: ">=0.2.3 <0.5.0-0"`。DSH 0.2.1 起有 `engines.dsh` 闸门，优先级高于
 `peerDependencies`；不满足会**拦截安装**（上游提供 `dsh plugin allow-version` 做精确豁免）。
 
 插件依赖的是「代码里有、但未冻结成 API」的契约（槽位契约、`compactRegion`、`dsh.bundle.patch`、`dsh.client`）。

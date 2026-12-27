@@ -4,23 +4,27 @@
 
 ---
 
-## 1. 桌面端（Electron）的核心打包在 `app.asar` 里 —— 无法打补丁
+## 1. 桌面端（Electron）与本地补丁（`0.4.0-rc.1` 起不再需要）
 
-- 桌面端核心位置：`%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\app.asar`（约 200 MB）。
-  二进制里能搜到 `dsh-compaction-basic`；`resources\runtime\` 下**没有**可读副本，
-  `app.asar.unpacked\` 里只有原生模块（`@img`、`libreoffice-kit` 等）。
-- **后果**：`patches/apply-compaction-patch.ps1` 只能作用于 CLI 安装树与 profile 副本；
-  桌面端**没有可写的目标文件**，所以「空闲态 + 指定区间」在桌面端不可用。
-- **插件的应对**（不要改回去）：
-  - `available(session)` 探测不到 `compactRange` → **＋菜单那一行不出现**；
-  - 面板在 `patched === false` 时**禁用动作按钮**并提示改用对话指令；
-  - 绝不让用户"点了才收到 `NO_PATCH`"。
-- **为什么不改 asar**：破坏完整性、每次应用更新被覆盖、写坏会导致应用无法启动。收益低于风险。
-  正解是上游公开这个入口（需求帖：`deepseek-ai/deepseek-harness` discussions **12813**）。
+- 桌面端核心位置：`%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\app.asar`（约 237 MB）。
+  `app.asar.unpacked\` 里只有原生模块，核心代码不可单独写文件 → `patches/apply-compaction-patch.ps1`
+  只能作用于 CLI 安装树与 profile 副本（**仅 DSH 0.2.3 – 0.3.x 需要**）。
+- **DSH 0.4.0-rc.1 起**：`@deepseek-ai/dsh-compaction-basic` 的 `BasicCompactionEngine` 自带
+  `compactRange(start, end, agent, options, signal)` 与 `routedBudgets(session)`（asar 里实测各有 8 / 6 处命中），
+  CLI 与桌面端都不再需要本地补丁。升级会把旧补丁覆盖掉（0.4.0-rc.1 里已无 marker）→ **不要重打补丁**。
+- `host-api.js` 的 `foldSession()` 用 `typeof engine.routedBudgets === 'function'` 分流：
+  - 0.4+：在 `agent.runMaintenance(...)` 里调 `engine.compactRange(start, end, agent, { owner: null, stability: 'selected-span', ...engine.routedBudgets(session), flush }, signal)`；
+    `flush` 取 `engine.ctx.sessions`（引擎 ctx 注入了 sessions；插件自己的 ctx **没有** inject sessions，直接 `ctx.sessions` 会抛）。
+  - 0.3.x：只有打了本地补丁的 `compactRange(start, end, agent, signal)` 就绪时才可用（`patched = true`）。
+  - 都没有：`patched = false` → ＋菜单不出现可执行项、面板禁用动作按钮并提示改用对话指令（绝不让用户点了才收到 `NO_PATCH`）。
+- ⚠ `compactRange` / `routedBudgets` 在 0.4.0-rc.1 的 d.ts 里仍标注 **private**（公开抽象类 `CompactionEngine` 仍只有
+  `compactIfNeeded` / `compactNow` / `compactRegion`）→ 这是沿用上游实现细节，升级 0.4.x 时要复查签名（见 COMPATIBILITY-AUDIT §0.4.0-rc.1）。
 - 桌面端用的是**另一个 profile**：`~/.dsh/profiles/desktop`（web 端是 `profiles/web`）。
   **插件必须分别装进两个 profile**（`link:` 依赖 + `dsh.profile.bundles` + 目录联接）。
+  2026-12-27 观察：desktop profile 里的 `dsh-tools` / `dsh-llm` / `dsh-agent-preset-registry` 还是 0.3.0-rc.4，
+  而插件自己的 `node_modules` 已是 0.4.0-rc.1 — 升级时记得把 profile 里这几份也对齐。
 
-> 需要在 upstream 讨论里解释「桌面端为何不行」时，直接引用 `docs/UPSTREAM-REPLY.md`（含可直接粘贴的中英段落与追问预案）。
+> 需要在 upstream 讨论里解释时，直接引用 `docs/UPSTREAM-REPLY.md`。
 
 ## 2. `engines.dsh` 是安装闸门，不是文档
 

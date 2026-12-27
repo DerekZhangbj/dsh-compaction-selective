@@ -168,3 +168,18 @@ awesome-dsh-plugin 合并条目后在 `f8935b0c53` 中给描述补了「注：�
 - `package.json`：`engines.dsh` → `>=0.2.3 <0.4.0-0`，排除没有路由准入的旧版本。
 - 测试：新增断言「路由显式声明 auth: required」→ 152 通过 / 0 失败。
 - 随后向上游目录提交更新，请求移除那条提示。
+
+## 0.4.0-rc.1 升级检查（2026-12-27）
+
+- 运行版本 `dsh --version` = **0.4.0-rc.1**；桌面端 exe 0.4.0.0 / asar mtime 12-27 00:14，也已升级。
+- **起点**：上次实测 `0.3.0-rc.4` → 目标 `0.4.0-rc.1`。读的升级指南：`v0.3.0-rc.4/*`（compaction-basic-retain-keys、compaction-summary-output-room、Starting an Agent with a single factory method、agent/request-finish、Read working directories from a Session、Mount the tool registry directly 等）、`v0.4.0-alpha.1/*`（compaction-pressure-trigger、agentCarrier→scopeTarget、Cordis 关联服务键改 `:`、EventOptions 对象等）、`v0.4.0-alpha.2/*`（Create Agents through ctx.agents、Load client-commands before ui-commands、Input trigger service and menu、scroll 标记、timer → std:timer 等）、`v0.4.0-alpha.3/*`（LLM map entries 移到 `dsh-llm/types`）。判断与插件相关的只有 compaction-basic 的行为变化；其余不触及插件用到的面（详见下）。
+- **最大变化（利好）**：`BasicCompactionEngine` 在 0.4.0-rc.1 自带 `compactRange(start, end, agent, options, signal)`（L1644）与 `routedBudgets(session)`（L1690）——**本地补丁不再需要**；旧补丁已被覆盖且 anchor 不再匹配（不要重打）。桌面端 `app.asar` 里 `compactRange` 8 处、`routedBudgets` 6 处 → **桌面端的面板/菜单空闲态压缩首次可用**。
+- ⚠ 但 `compactRange` / `routedBudgets` 在 0.4.0-rc.1 的 `dsh-compaction-basic/lib/types/index.d.ts` 里标 **private**，公开抽象类 `CompactionEngine` 仍只有 `compactIfNeeded` / `compactNow` / `compactRegion`（后者要求 open turn、`owner:"current-turn"`）。插件走的是实现细节：升级 0.4.x 需复查签名；上游把它转为公开 API 前仍有变更风险。
+- **修的问题（工作区原有的未提交 0.4 草稿基础上）**：
+  - `foldSession()` 现代分支里 `ctx?.sessions?.flush` —— 插件 `inject` 没有 `sessions`，Cordis 里直接读会抛；改为 `resolveSessions(engine, ctx)`（优先 `engine.ctx.sessions`，其次 `ctx.get('sessions')`）。
+  - 检测条件改为 `typeof engine.routedBudgets === 'function' && typeof engine.compactRange === 'function'`。
+  - `foldPath` 文案：0.4 → `空闲态（上游内置）`；0.3 打过补丁仍 `空闲态（已打补丁）`；去掉了「用 0.4 还提示补丁缺失」的误导。`NO_PATCH` 文案改为「0.4.0-rc.1 起已内置；更早版本才需要补丁」，中英 i18n 同步。
+  - 测试：新增 4 条现代分支断言（runMaintenance → compactRange、options owner/stability/routedBudgets、AbortSignal + flush 走 engine.ctx.sessions、busy → failed/BUSY）→ **156 通过 / 0 失败**（旧 152 条保留）。
+- **核对过没坏的**（0.4.0-rc.1 实装包）：`agents.get/list`、`agentPresets.serviceFor`、`tokenMeter.measure(session, requestHeader?)`、`sessionProjections.stateOf(session,key)`（仍 deprecated 可用）、`userQuestions.askTimed`、`ctx.tools.register`/`defineTool`/`validateJsonSchemaValue`、`dsh-llm` 的 `BlockAssembler`/`LlmError`、`webServer.register`（`auth:'required'` 仍支持）、`Agent.runMaintenance`、`Session.requestHeader/requestContext/toolHistory`、事件 `internal/service` 与 `agent/pre-step`、客户端 `conversation.input.left` / `PopupSelectSpec` / `commandUi`。live web 宿主日志：compact_turns registered、tools=ok llm=ok preset=服务面、捕获 17 个 compaction 实例并装好 fold 模板；/state 返回 resolution.patched=true、summarizer=fold。
+- **compaction-basic 行为变化（指南）**：0.3.0-rc.4 起默认 `retainTail` 不保留原始尾部、改为在检查点引用近期对话；摘要请求按摘要模型上下文窗口检查输出空间（`minSummaryTokens`）；0.4.0-alpha.1 起压力阈值不再扣输出上限、默认 `thresholdRatio 0.9` / `headroomTokens 32768`。这些是官方摘要/自动触发的策略；插件的 fold 摘要覆盖 `engine.summarize` 仍用旧的目标解析（`resolveSummarizeTarget`），不受删键 `compactionRetries` 影响（我们从未设置它）。改动折叠行为的是官方引擎，不是插件配置。
+- **未验证**：桌面端实机一键折叠（asar 里接口在，但本轮没有启动桌面应用做真压缩）；live 宿主上也未实际执行一次折叠（用户会话，按只读处理）。

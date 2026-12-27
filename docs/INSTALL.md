@@ -43,25 +43,25 @@ With `link:` you are editing the same files DSH reads — a restart picks up cha
 |---|---|
 | Restart DSH | host-side code is loaded at boot |
 | Refresh the browser (`Ctrl+F5`) | the client bundle is fetched once per page load |
-| Open the panel once | it reports whether the environment can fold from the panel; on the desktop app it says *during a turn only (local patch missing)* and disables the actions |
+| Open the panel once | it reports whether the environment can fold from the panel; with DSH 0.4.0-rc.1+ it says *idle, explicit span (built into DSH 0.4)* on both Web and Desktop |
 
-## About the local patch (CLI installs only)
+## About the local patch (DSH 0.2.3 – 0.3.x CLI installs only)
 
-The panel's "fold exactly this span while idle" needs a small patch to `@deepseek-ai/dsh-compaction-basic`:
+**On DSH 0.4.0-rc.1+ no patch is needed** (Web and Desktop): `BasicCompactionEngine` ships `compactRange(start, end, agent, options, signal)` and `routedBudgets(session)` upstream. On DSH 0.2.3 – 0.3.x CLI installs the panel's "fold exactly this span while idle" needs this small local patch to `@deepseek-ai/dsh-compaction-basic`:
 
 ```powershell
 # Windows
 powershell -File patches/apply-compaction-patch.ps1
 ```
 
-It is idempotent: it patches both known copies, refuses to touch files when the upstream anchor changed, and writes `*.bak-*` backups. Every DSH upgrade replaces the CLI tree, so re-run it after upgrading.
+It is idempotent: it patches both known copies, refuses to touch files when the upstream anchor changed, and writes `*.bak-*` backups. Do **not** run it on DSH 0.4.0-rc.1+ — the patch is obsolete there and the anchor no longer matches.
 
-**The desktop app cannot be patched** (its core lives inside `app.asar`), so there the plugin degrades gracefully: the tool path and the summary template work, and the panel explains why it cannot fold. Tracked upstream: https://github.com/deepseek-ai/deepseek-harness/discussions/12813
+**On DSH 0.2.3 – 0.3.x the desktop app cannot be patched** (its core lives inside `app.asar`), so the plugin degrades gracefully there: the tool path and the summary template work, and the panel explains why it cannot fold. DSH 0.4.0-rc.1 removed the need: both `compactRange` and `routedBudgets` are shipped inside `app.asar`. Upstream thread: https://github.com/deepseek-ai/deepseek-harness/discussions/12813
 
 ## Verifying an install
 
 ```text
-node tests/run.mjs          # core logic: 139 assertions, no host required
+node tests/run.mjs          # core logic: 156 assertions, no host required
 ```
 
 Inside DSH, the plugin's own log lines appear in `~/.dsh/restart-web.err.log` (or the desktop app's log): `compact_turns registered`, `可选依赖`, `客户端 API 已注册`, `捕获到第 N 个 compaction 实例`.
