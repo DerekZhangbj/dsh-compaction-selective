@@ -87,7 +87,7 @@ to use the conversation form instead** — it never leaves you clicking into an 
 
 ```text
 cd ~/.dsh/profiles/<profile>
-npm add dsh-compaction-selective@0.1.18
+npm add dsh-compaction-selective@0.1.19
 # then add "dsh-compaction-selective" to dsh.profile.bundles in that profile's package.json
 ```
 
@@ -131,32 +131,24 @@ page). Effective config = built-in defaults < `config:` on the bundle row < sett
 
 ## Compatibility
 
-**Supported: DSH `0.2.3` – `0.4.0`.**
+**Supported: DSH `0.4.0-rc.1` — declared `engines.dsh: ">=0.4.0-rc.1 <0.5.0-0"`.**
 
 | Version | Status |
 |---|---|
-| `0.2.0-rc.2` | verified on a live install (full suite + real folds) |
-| `0.2.1-alpha.1 … 0.2.1-rc.2` | audited against upstream source (zero breaking changes inside that window) |
-| `0.2.1-rc.2` | verified on a live install (client-path fold: 49 nodes, ~28.8k tokens released) |
-| `0.2.2-rc.1` | verified on a live install (desktop app: loads, `agentPresets.serviceFor` resolution, fold template active, HTTP 200) |
-| `0.3.0-rc.4` | adapted: `agents.list()` replaces the removed `agents.roots()`; the offline suite (151 assertions) passes against the shipped 0.3.0-rc.4 packages; the web host loads the plugin and captures compaction instances |
 | `0.4.0-rc.1` | verified on live installs (2026-12-27): upstream `BasicCompactionEngine.compactRange` + `routedBudgets()` drive the idle-span fold on Web **and** Desktop (no local patch; `app.asar` ships both) — real folds confirmed on Web (panel) and on Desktop (panel **and** `+` menu); 156 offline assertions pass against the shipped packages |
 
-Declared range: `engines.dsh: ">=0.2.3 <0.5.0-0"`. DSH 0.2.1 introduced an `engines.dsh` gate that
-takes precedence over `peerDependencies`; an unsatisfied range blocks installation (upstream offers
-`dsh plugin allow-version` for exact-version waivers).
+Declared range: `engines.dsh: ">=0.4.0-rc.1 <0.5.0-0"` (DSH 0.4 line only), `engines.node: "^24.22.3 || >=26.13.1"` (the same Node range as DSH 0.4.0-rc.1), and the three optional `@deepseek-ai/*` peer dependencies at `>=0.4.0-rc.1 <0.5.0-0`. DSH 0.2.1 introduced an `engines.dsh` gate that takes precedence over `peerDependencies`; an unsatisfied range blocks installation (upstream offers `dsh plugin allow-version` for exact-version waivers).
 
-The plugin rides on contracts that are documented in code but not API-frozen (slot contracts,
-`compactRegion`, `dsh.bundle.patch`, `dsh.client`). It is maintained and will follow DSH. After a DSH
-upgrade: re-run `patches/apply-compaction-patch.ps1` (idempotent; fails loudly without touching files if
-upstream changed shape) and `npm test`.
+Earlier releases: `0.1.18` also worked on DSH `0.3.0-rc.4` (offline suite; the CLI needed the local `compactRange` patch for idle-span folding) and earlier releases were verified on `0.2.x`. Those cores are **outside the declared range** of `0.1.19+` — stay on `0.1.18` if you need them.
+
+The plugin rides on contracts that are documented in code but not API-frozen (slot contracts, `dsh.bundle.patch`, `dsh.client`, and on 0.4 the concrete `BasicCompactionEngine.compactRange` / `routedBudgets`, which the 0.4.0-rc.1 typings still mark `private`). It is maintained and will follow DSH. After a DSH upgrade: run `npm test`; on 0.4.0-rc.1+ **do not** re-apply `patches/apply-compaction-patch.ps1` (the patch is obsolete and its anchor no longer matches).
 
 Upstream ask for the missing API: [deepseek-ai/deepseek-harness#discussions/12813](https://github.com/deepseek-ai/deepseek-harness/discussions/12813).
 
 ## Tests
 
 ```bash
-npm test            # 125 core assertions + 12 busy-state + 9 auto-cancel + render tree-check + slot handshake
+npm test            # 156 core assertions + 17 busy-render + 9 auto-cancel + config-form + slot handshake
 ```
 
 ## Attribution

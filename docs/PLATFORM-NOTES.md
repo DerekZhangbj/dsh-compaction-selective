@@ -21,10 +21,9 @@
   `compactIfNeeded` / `compactNow` / `compactRegion`）→ 这是沿用上游实现细节，升级 0.4.x 时要复查签名（见 COMPATIBILITY-AUDIT §0.4.0-rc.1）。
 - 桌面端用的是**另一个 profile**：`~/.dsh/profiles/desktop`（web 端是 `profiles/web`）。
   **插件必须分别装进两个 profile**（`link:` 依赖 + `dsh.profile.bundles` + 目录联接）。
-  2026-12-27 观察：desktop profile 里的 `dsh-tools` / `dsh-llm` / `dsh-agent-preset-registry` 还是 0.3.0-rc.4，
-  而插件自己的 `node_modules` 已是 0.4.0-rc.1 — 升级时记得把 profile 里这几份也对齐。
+  2026-12-27 已对齐：desktop profile 的 7 个官方直接依赖（`dsh-tools` / `dsh-llm` / `dsh-agent-preset-registry` / `dsh-mcp-client` / `dsh-subagent-acp` / `dsh-tool-str-replace-editor` / `dsh-tool-workspace-dependencies`）连同传递依赖全部用 `pnpm add --save-exact …@0.4.0-rc.1` 升到 **0.4.0-rc.1**（`pnpm-lock.yaml` / `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 由 pnpm 同步更新），`pnpm peers check` 无残留 `unmet peer @deepseek-ai/*`。改动前的清单/lockfile 与三个包原目录备份在 `C:\Users\zhang\dsh-plugins\_backups\desktop-profile-20261227-223307\`。
 
-- **2026-12-27 22:27 桌面端实机验证**：同一会话上用面板按钮与 `+ → 指令 → 选择性压缩` 各成功压缩一次（会话日志里两对 `compaction/start`→`compaction/end`，seq 4327→4331 与 4332→4336）。dsh-tools/dsh-llm/dsh-agent-preset-registry 在 desktop profile 仍标 0.3.0-rc.4，但实际运行正常。
+- **2026-12-27 22:27 桌面端实机验证**：同一会话上用面板按钮与 `+ → 指令 → 选择性压缩` 各成功压缩一次（会话日志里两对 `compaction/start`→`compaction/end`，seq 4327→4331 与 4332→4336）。（当时 desktop profile 还挂着 0.3.0-rc.4；随后 22:33 起已对齐到 0.4.0-rc.1，见上）
 
 > 需要在 upstream 讨论里解释时，直接引用 `docs/UPSTREAM-REPLY.md`。
 

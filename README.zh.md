@@ -74,7 +74,7 @@
 
 ```text
 cd ~/.dsh/profiles/<profile>
-npm add dsh-compaction-selective@0.1.18
+npm add dsh-compaction-selective@0.1.19
 # 然后在该 profile 的 package.json 里把 "dsh-compaction-selective" 加进 dsh.profile.bundles
 ```
 
@@ -117,30 +117,24 @@ npm add dsh-compaction-selective@0.1.18
 
 ## 兼容性
 
-**支持范围：DSH `0.2.3` – `0.4.0`。**
+**支持范围：DSH `0.4.0-rc.1` —— 声明 `engines.dsh: ">=0.4.0-rc.1 <0.5.0-0"`。**
 
 | 版本 | 状态 |
 |---|---|
-| `0.2.0-rc.2` | 实机验证（全量测试 + 真压缩） |
-| `0.2.1-alpha.1 … 0.2.1-rc.2` | 源码级审计（该窗口内无破坏性变更） |
-| `0.2.1-rc.2` | 实机验证（客户端路径压缩：49 节点，约释放 28.8k token） |
-| `0.2.2-rc.1` | 实机验证（桌面端：加载正常、`agentPresets.serviceFor` 定位命中、摘要模板生效、HTTP 200） |
-| `0.3.0-rc.4` | 已适配：`agents.list()` 取代已移除的 `agents.roots()`；离线套件（151 项断言）在随附的 0.3.0-rc.4 包上通过；web 宿主能加载插件并捕获实例 |
 | `0.4.0-rc.1` | 实机验证（2026-12-27）：上游 `BasicCompactionEngine.compactRange` + `routedBudgets()` 驱动 Web **与桌面端**的空闲态压缩（无需本地补丁；`app.asar` 里两者都在）——Web（面板）与桌面端（面板 **和** `+` 菜单）均实测压缩成功；156 项离线断言在随附包上通过 |
 
-声明区间：`engines.dsh: ">=0.2.3 <0.5.0-0"`。DSH 0.2.1 起有 `engines.dsh` 闸门，优先级高于
-`peerDependencies`；不满足会**拦截安装**（上游提供 `dsh plugin allow-version` 做精确豁免）。
+声明区间：`engines.dsh: ">=0.4.0-rc.1 <0.5.0-0"`（仅 DSH 0.4 线）、`engines.node: "^24.22.3 || >=26.13.1"`（与 DSH 0.4.0-rc.1 相同）、三个可选的 `@deepseek-ai/*` 对等依赖同为 `>=0.4.0-rc.1 <0.5.0-0`。DSH 0.2.1 起有 `engines.dsh` 闸门，优先级高于 `peerDependencies`；不满足会**拦截安装**（上游提供 `dsh plugin allow-version` 做精确豁免）。
 
-插件依赖的是「代码里有、但未冻结成 API」的契约（槽位契约、`compactRegion`、`dsh.bundle.patch`、`dsh.client`）。
-它会被持续维护并跟随 DSH 版本。**DSH 升级后请**：重跑 `patches/apply-compaction-patch.ps1`（幂等；
-上游改动形状时会报错且不改文件），再跑 `npm test`。
+较早的版本：`0.1.18` 在 DSH `0.3.0-rc.4` 上也可用（离线套件；CLI 上做空闲态折叠需本地 `compactRange` 补丁），更早的版本在 `0.2.x` 上验证过。这些核心**不在 `0.1.19+` 的声明范围内**——需要它们请留在 `0.1.18`。
+
+插件依赖的是有代码依据、但尚未冻结成公开 API 的契约（槽位契约、`dsh.bundle.patch`、`dsh.client`，以及 0.4 上具体的 `BasicCompactionEngine.compactRange` / `routedBudgets`，它们在 0.4.0-rc.1 的 d.ts 里仍标 `private`）。它会持续维护并跟随 DSH。**DSH 升级后**：跑 `npm test`；在 0.4.0-rc.1+ 上**不要**重跑 `patches/apply-compaction-patch.ps1`（补丁已过时、锚点不再匹配）。
 
 缺失 API 的上游需求帖：[deepseek-ai/deepseek-harness#discussions/12813](https://github.com/deepseek-ai/deepseek-harness/discussions/12813)。
 
 ## 测试
 
 ```bash
-npm test            # 125 项内核断言 + 12 项执行态 + 9 项自动取消 + 表单树校验 + 槽位握手
+npm test            # 156 项内核断言 + 17 项执行态 + 9 项自动取消 + 表单树校验 + 槽位握手
 ```
 
 ## 署名

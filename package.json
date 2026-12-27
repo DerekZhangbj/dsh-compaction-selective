@@ -1,8 +1,8 @@
 {
   "name": "dsh-compaction-selective",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "private": false,
-  "description": "Human-directed selective compaction for DeepSeek Harness: fold an explicitly requested span of earlier turns (recent or arbitrary) into one summary, with a mandatory approval prompt and a fold-shaped summary template.",
+  "description": "Precise context management for DeepSeek Harness — compact exactly the finished turns you choose into one summary, from the composer panel, the + menu, or the compact_turns tool, with a confirmation before anything changes.",
   "type": "module",
   "main": "lib/index.js",
   "keywords": [
@@ -39,8 +39,8 @@
     "./package.json": "./package.json"
   },
   "engines": {
-    "node": ">=22",
-    "dsh": ">=0.2.3 <0.5.0-0"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": ">=0.4.0-rc.1 <0.5.0-0"
   },
   "dsh": {
     "bundle": {
@@ -52,9 +52,9 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-agent-preset-registry": "*",
-    "@deepseek-ai/dsh-llm": "*",
-    "@deepseek-ai/dsh-tools": "*"
+    "@deepseek-ai/dsh-agent-preset-registry": ">=0.4.0-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-llm": ">=0.4.0-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.4.0-rc.1 <0.5.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-agent-preset-registry": {
