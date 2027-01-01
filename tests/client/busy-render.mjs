@@ -156,6 +156,19 @@ const results = []
 	results.push(['轮次表显示全部轮次', rowTexts.includes('#1') && rowTexts.includes('#25') && rowTexts.length >= 25, 'rows=' + rowTexts.length])
 }
 
+// ── 预演框：待确认时显示实际范围（节点数、token）──
+{
+	const preview = { label: '256-272', input: '256-272', nodes: 394, tokens: 215000 }
+	const tree = render({ ...base, 4: false, 8: '256', 9: '272', 10: 'range', 13: preview })
+	const all = texts(tree).join(' | ')
+	results.push(['预演框显示实际轮号与实际节点数', all.includes('turn 256-272') && all.includes('394'), all.slice(-120)])
+	results.push(['预演后按钮是「再点一次执行」', nodes(tree).some((row) => row.type === 'button' && texts(row).includes('再点一次执行'))])
+	// 输入的轮号区间被修正（吸附/前缀）时显示提醒
+	const corrected = render({ ...base, 4: false, 8: '256', 9: '272', 10: 'range', 13: { ...preview, input: '254-272', label: '252-272' } })
+	const allCorrected = texts(corrected).join(' | ')
+	results.push(['输入与实际范围不一致时显示提醒', allCorrected.includes('turn 252-272') && allCorrected.includes('请确认这个范围'), allCorrected.slice(-160)])
+}
+
 let failed = 0
 for (const [name, pass] of results) {
 	console.log(`  ${pass ? '✔' : '✘'} ${name}`)

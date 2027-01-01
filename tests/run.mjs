@@ -706,7 +706,7 @@ group('13. 客户端 bundle（lib/client.js）握手与槽位注册');
 // ───────────────────────── 14. 宿主 API（客户端用的三个端点） ─────────────────────────
 group('14. host-api：state / config / fold');
 {
-	const { sessionState, foldSession, sendJson, turnTable } = await import('../lib/host-api.js');
+	const { sessionState, foldSession, previewFold, sendJson, turnTable } = await import('../lib/host-api.js');
 	const { DEFAULTS, CONFIG_TYPES } = await import('../lib/config.js');
 	const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
 	const { tmpdir } = await import('node:os');
@@ -763,6 +763,24 @@ group('14. host-api：state / config / fold');
 	const noPatch = { ...deps, resolveEngine: () => ({ compactRegion: async () => ({}) }) };
 	const missing = await foldSession({ ctx, deps: noPatch, body: { sessionId: 'S1', recent_turns: 2, confirm: true } });
 	ok('补丁缺失时明确报 NO_PATCH 并给出修复脚本', missing.body.reason === 'NO_PATCH' && missing.body.message.includes('apply-compaction-patch.ps1'), JSON.stringify(missing.body));
+	// 0.1.21 执行前预演：previewFold 与 fold 同源；previewLabel 不匹配时 fold 拒绝（PLAN_CHANGED）
+	{
+		const preview = await previewFold({ ctx, deps, body: { sessionId: 'S1', recent_turns: 2 } });
+		ok('previewFold 与 fold 同源：返回实际轮号、节点数与 token 估算', preview.ok === true && preview.label === '4-5' && preview.nodeCount > 0 && preview.shadowedTokens > 0 && Array.isArray(preview.turnNumbers), JSON.stringify(preview));
+		const previewBad = await previewFold({ ctx, deps, body: { sessionId: 'S1', from_turn: 99, to_turn: 100 } });
+		ok('previewFold 不合规时返回 ok:false + 人话原因（不改动）', previewBad.ok === false && previewBad.reason === 'UNKNOWN_TURN' && typeof previewBad.message === 'string', JSON.stringify(previewBad));
+		const previewDisabled = await previewFold({ ctx, deps: { ...deps, compositionConfig: { enabled: false } }, body: { sessionId: 'S1', recent_turns: 2 } });
+		ok('previewFold 尊重插件停用开关', previewDisabled.ok === false && previewDisabled.reason === 'DISABLED', JSON.stringify(previewDisabled));
+		const mismatch = await foldSession({
+			ctx,
+			deps: { ...deps, resolveEngine: () => { throw new Error('engine must not be reached when previewLabel mismatches') } },
+			body: { sessionId: 'S1', recent_turns: 2, confirm: true, previewLabel: '1-2' },
+		});
+		ok('previewLabel 与重算结果不一致时拒绝 PLAN_CHANGED，且不碰引擎', mismatch.body.status === 'rejected' && mismatch.body.reason === 'PLAN_CHANGED' && mismatch.body.message.includes('1-2') && mismatch.body.message.includes('4-5'), JSON.stringify(mismatch.body));
+		const matching = await foldSession({ ctx, deps, body: { sessionId: 'S1', recent_turns: 2, confirm: true, previewLabel: '4-5' } });
+		ok('previewLabel 与重算结果一致时照常执行', matching.body.status === 'compacted' && matching.body.turnsLabel === '4-5', JSON.stringify(matching.body));
+	}
+
 	// 0.4 现代引擎分支：上游 BasicCompactionEngine 自带 compactRange(start,end,agent,options,signal) + routedBudgets(session)
 	{
 		const calls = [];

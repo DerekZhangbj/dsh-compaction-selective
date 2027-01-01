@@ -38,7 +38,7 @@ Built on DeepSeek Harness — an unofficial community plugin, not affiliated wit
 ![The + menu showing the Selective compaction command](docs/images/menu.png)
 
 **2 · The composer panel** — session overview, token estimates for the last 1/2/3/5 turns, an explicit turn range, and the turn table.
-Actions use a two-step confirm that auto-cancels after 5 seconds.
+Actions use a two-step confirm: the first click previews the **actual** range from the same planner the fold uses (real turn numbers, node count, token estimate — e.g. it may tell you `256-272` actually starts at `252`), the second click runs it. The armed state auto-cancels after 5 seconds.
 
 ![The selective compaction panel with quick picks and a turn table](docs/images/panel.png)
 
@@ -127,7 +127,7 @@ page). Effective config = built-in defaults < `config:` on the bundle row < sett
 - **Only finished turns** can be folded; the open turn is refused.
 - **Node 0 (the system prompt) is never touched.**
 - **Never guesses the session** — if the client cannot determine it, it asks you to pick.
-- Panel actions sit behind a **two-step confirm with a 5-second auto-cancel**.
+- Panel actions sit behind a **two-step confirm with a 5-second auto-cancel**: the first click calls `POST /compaction-selective/plan` (read-only) and shows the actual range/node count/token estimate; the second click sends that `previewLabel` with `/fold`, and the host refuses with `PLAN_CHANGED` if the recomputed range no longer matches what you confirmed.
 
 ## Compatibility
 

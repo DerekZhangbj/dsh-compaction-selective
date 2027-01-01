@@ -209,3 +209,13 @@ awesome-dsh-plugin 合并条目后在 `f8935b0c53` 中给描述补了「注：�
 - 新增回归用例（tests/run.mjs 组 2b）：system/developer/checkpoint 在 turn 窗口内均为 null；locateByTurns(10,11) 从真实节点开始；planFold 集成起点为真实节点而非前缀。
 - **仍存在的体验缺口**：面板输入区间后、执行前的按钮只显示用户输入的 `turn 256-272`（以及快照的“已选”），不显示吸附/实际范围；实际范围只在执行后的结果里出现（这就是用户当时没法在执行前发现 252 的原因）。后续可加“预演”按钮。
 - 0.1.20 已发布；运行中的 web 需重启宿主加载新 `lib/range.js`。
+
+## 0.1.21 — 执行前预演实际范围（2027-01-02）
+
+**动因**：0.1.20 的归属 bug 里，用户在面板输入 256–272，执行前 UI 只显示自己输入的 `turn 256-272`，实际吸附/修正后的范围（当时错误地是 252–272）只在执行后的结果消息里出现，事前无从发现。
+
+**改动**：
+- 宿主 `host-api.js`：新增 `previewFold()` 与 `POST /compaction-selective/plan` —— 与 `foldSession()` 走同一套 `resolveAgent → measure → planFold`，只读，返回 `{ ok, label, turnNumbers, nodeCount, shadowedTokens, totalTokens, skippedSystem }`（非 ok 时带 reason/message）；`foldSession()` 新增 `previewLabel` 校验：确认时重算的 `planned.label` 与预演时不同 → 拒绝 `PLAN_CHANGED`（不碰压缩引擎）；`registerRoutes` 增加 `/plan` 路由（同 prefix 路由，`auth:'required'`）；注册日志变 `{state,config,plan,fold}`。
+- 客户端 `client.js`：区间按钮第一下不再直接 arm，而是调 `/plan`；成功后把 `{ label, input, nodes, tokens }` 写入新的 `planPreview` state（新增 state 追加在列表末尾：索引 13 planPreview、14 planning，旧离线测试按索引注入不受影响）并进入 armed；按钮文字依次为「压缩这段」→「正在预演…」→「再点一次执行」→「正在压缩..」。预演框（`planPreview`）显示「预演：实际将压缩 turn X–Y（N 条表面节点，约释放 M token）」；若输入区间与预演实际范围不同，追加提示「你输入的是 A；实际将压缩 turn B。请确认这个范围。」；输入改动 / 关闭 / 5 秒超时会 disarm 并作废在途预演（planSeq）。快捷按钮（recent N）arm 时也显示预演（label/tokens 来自 /state 的 suggestions，同一 planFold 生成）；第二下 /fold 带 `previewLabel`。新增文案中英同步（client EN_UI 与 i18n EN）。
+- 测试：主套件新增 previewFold / DISABLED / PLAN_CHANGED / 匹配预演照常执行 5 条；busy-render 加预演框渲染 3 条；arm-timeout 加「第一下只 POST /plan、不 /fold，成功后才 armed=range」4 条。合计主套件 **167 通过**、busy-render **20**、arm-timeout **14**。
+- 发布：0.1.21（tag / npm / release）。运行中的宿主需重启 + 刷新才加载新客户端与 /plan 路由。

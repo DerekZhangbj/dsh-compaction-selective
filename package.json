@@ -1,6 +1,6 @@
 {
   "name": "dsh-compaction-selective",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "private": false,
   "description": "Precise context management for DeepSeek Harness — compact exactly the finished turns you choose into one summary, from the composer panel, the + menu, or the compact_turns tool, with a confirmation before anything changes.",
   "type": "module",

@@ -140,6 +140,33 @@ const base = { 1: true, 2: FAKE_STATE, 4: false, 10: '' }
 	globalThis.fetch = originalFetch
 }
 
+// ④ 区间输入：第一下点击先 POST /plan 预演实际范围；成功后进入 armed（planPreview 在 state 索引 13）
+{
+	const originalFetch = globalThis.fetch
+	const calls = []
+	globalThis.fetch = async (url, init) => {
+		calls.push({ url, body: init?.body === undefined ? null : JSON.parse(init.body) })
+		if (url === '/compaction-selective/plan') {
+			return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, label: '256-272', nodeCount: 394, shadowedTokens: 215000, turnNumbers: [256, 272] }) }
+		}
+		return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true }) }
+	}
+	scheduled.length = 0
+	const r = render({ ...base, 8: '256', 9: '272' })
+	const btn = nodes(r.tree).find((row) => row.type === 'button' && texts(row).join('').includes('压缩这段'))
+	results.push(['找得到「压缩这段」按钮', btn !== undefined])
+	btn.props.onClick()
+	await new Promise((resolve) => setImmediate(resolve))
+	await new Promise((resolve) => setImmediate(resolve))
+	const planCall = calls.find((c) => c.url === '/compaction-selective/plan')
+	results.push(['第一下点击先 POST /plan（带 from_turn/to_turn）', planCall !== undefined && planCall.body?.from_turn === '256' && planCall.body?.to_turn === '272'])
+	results.push(['预演阶段没有调用 /fold', !calls.some((c) => c.url === '/compaction-selective/fold')])
+	const previewCall = r.setCalls.find((c) => c.index === 13)
+	results.push(['预演成功后写入 planPreview（label=256-272, nodes=394）', previewCall?.next?.label === '256-272' && previewCall?.next?.nodes === 394])
+	results.push(['预演成功后才进入待确认（armed=range）', r.setCalls.some((c) => c.index === 10 && c.next === 'range')])
+	globalThis.fetch = originalFetch
+}
+
 let failed = 0
 for (const [name, pass] of results) {
 	console.log(`  ${pass ? '✔' : '✘'} ${name}`)
