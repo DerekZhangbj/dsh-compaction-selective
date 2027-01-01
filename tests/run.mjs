@@ -1031,5 +1031,42 @@ group('15. commandUi 贡献（＋ 菜单 → 指令）');
 	ok('agents 为空也不抛', rootAgents(undefined).length === 0 && rootAgents(null).length === 0);
 }
 
+
+// ── 2027-01-02 回归：系统提示 / 旧检查点 / developer 上下文不得被算成某一轮 ──
+// 真实事故：运营会话在 turn 260 内做过一次压缩；之后重放时那段前缀的 seq 在 turn 260 的时间窗里，
+// 旧逻辑把系统提示（seq 12809）与检查点（seq 12805）标成 owner=260 → 表面最前面两节点都成了 turn 260。
+// 用户选 256-272 时 locateByTurns 先找到 idx0（owner 260）→ skipSystemPrefix 越过系统提示后落在 idx1（旧检查点）→ 实际压掉 252-272。
+group('2b. 归属回归：前缀不得被算成轮次');
+{
+	const ev = []
+	let seq = 0
+	ev.push({ seq: seq++, type: 'turn/start', data: { turn: 10 } })
+	ev.push({ seq: seq++, type: 'assistant/message', data: { turn: 10, message: { role: 'assistant', content: [] } } })
+	ev.push({ seq: seq++, type: 'user/message', data: { source: { kind: 'compact-checkpoint', compactionId: 'c1' }, content: [] } })
+	ev.push({ seq: seq++, type: 'system/message', data: { turn: 10, step: 1, message: { role: 'system', content: [] } } })
+	ev.push({ seq: seq++, type: 'developer/message', data: { turn: 10, message: { role: 'developer', content: [] } } })
+	ev.push({ seq: seq++, type: 'turn/end', data: { turn: 10 } })
+	ev.push({ seq: seq++, type: 'turn/start', data: { turn: 11 } })
+	ev.push({ seq: seq++, type: 'user/message', data: { content: [] } })
+	ev.push({ seq: seq++, type: 'assistant/message', data: { turn: 11, message: { role: 'assistant', content: [] } } })
+	ev.push({ seq: seq++, type: 'turn/end', data: { turn: 11 } })
+	const S = { start10: 0, a10: 1, checkpoint: 2, sysPrompt: 3, dev: 4, end10: 5, start11: 6, u11: 7, a11: 8, end11: 9 }
+	// 表面顺序：系统提示、旧检查点排在最前；之后才是真正的旧轮节点与 turn 10/11 节点
+	const surface = [S.sysPrompt, S.checkpoint, S.a10, S.u11, S.a11, S.dev]
+	const turns = attributeTurns(ev, surface)
+	ok('turn 窗口内的 system/message 不归属任何轮次', turns[0] === null, JSON.stringify(turns))
+	ok('turn 进行中产生的 compact-checkpoint 不归属任何轮次', turns[1] === null, JSON.stringify(turns))
+	ok('turn 窗口内的 developer/message 不归属任何轮次', turns[5] === null, JSON.stringify(turns))
+	ok('真实对话节点仍正确归属', turns[2] === 10 && turns[3] === 11 && turns[4] === 11, JSON.stringify(turns))
+	const hit = locateByTurns(turns, null, 10, 11)
+	ok('locateByTurns(10,11) 从真实节点开始（不再被前缀吸引）', hit !== null && hit.startIdx === 2 && hit.endIdx === 4, JSON.stringify(hit))
+	// planFold 集成：起点应是表面 idx2（turn 10 的 assistant），不是前缀
+	const { planFold } = await import('../lib/plan.js')
+	const session = { id: 'S-prefix-regression', seq: ev.length, eventAt: (index) => ev[index], surface: { nodes: surface } }
+	const measurement = { totalTokens: 30000, nodes: [5000, 5000, 5000, 5000, 5000, 5000].map((tokens) => ({ tokens })) }
+	const planned = planFold({ session, measurement, outlineTurns: [], args: { from_turn: 10, to_turn: 11 }, config: DEFAULTS })
+	ok('planFold(10-11) 起点落在真实节点上（idx2）而非前缀', planned.ok === true && planned.startIdx === 2 && planned.endIdx === 4 && planned.startSeq === S.a10, JSON.stringify({ ok: planned.ok, startIdx: planned.startIdx, endIdx: planned.endIdx, reason: planned.reason, message: planned.message }))
+}
+
 console.log(`\n结果：${passed} 通过 / ${failed} 失败`);
 assert.ok(failed === 0, `${failed} 项断言失败`);

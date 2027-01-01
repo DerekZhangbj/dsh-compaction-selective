@@ -191,3 +191,21 @@ awesome-dsh-plugin 合并条目后在 `f8935b0c53` 中给描述补了「注：�
 - **新声明（0.1.19）**：`engines.dsh: ">=0.4.0-rc.1 <0.5.0-0"`（只声明 0.4 线，下界 = 运行版本，带预发布后缀）；`engines.node: "^24.22.3 || >=26.13.1"`（对齐 DSH 0.4.0-rc.1 的 engines）；三个可选 peer（dsh-tools / dsh-llm / dsh-agent-preset-registry）从 `"*"` 收紧为 `">=0.4.0-rc.1 <0.5.0-0"`（都在 npm 上存在该版本；engines.dsh 存在时仍以 engines.dsh 单独判定）。`description` 同步为「Precise context management」定位文案。
 - **影响**：0.1.19 不再放行 DSH 0.2.x/0.3.x（仍留在 0.1.18）；0.3.x 的 legacy 补丁分支保留在代码里但不再声明支持。
 - **desktop profile 对齐**：把 7 个官方直接依赖（dsh-tools / dsh-llm / dsh-agent-preset-registry / dsh-mcp-client / dsh-subagent-acp / dsh-tool-str-replace-editor / dsh-tool-workspace-dependencies）及其传递依赖全部升到 0.4.0-rc.1（pnpm 11.22.0，`--save-exact`；`pnpm peers check` 无 `unmet peer @deepseek-ai/*`；`minimumReleaseAgeExclude` 由 pnpm 写入）。备份：`C:\Users\zhang\dsh-plugins\_backups\desktop-profile-20261227-223307\`（package.json、pnpm-lock.yaml、pnpm-workspace.yaml 及三个包原目录）。运行中的桌面宿主 22:25 启动，装包后若未重启，旧进程仍持旧模块；下次启动使用 0.4.0-rc.1 的 profile 包。
+
+## 0.1.20 — 归属 bug 修复：过压 252–272（请求 256–272），2027-01-02
+
+**现场**：运营会话 `session-1c5b3c18…` 在 2027-01-02 00:23 发生一次客户端压缩：`已压缩 turn 252-272（492 条表面节点，约释放 316690 token）`，而用户输入的是 256–272。会话日志 `compaction/summary`（seq 14615）记录 `shadowedRange {start:12805,end:13786}`、`shadowedSeqs` 492 项。
+
+**压缩前后（重建表面，723 → 232 节点）**：
+- 压缩前表面归属出的轮次：252…279（28 个）。表面最前两节点是 turn 260 期间写下的 system/message（seq 12809，系统提示）与 user/message（seq 12805，`source.kind='compact-checkpoint'` 上一次检查点）；旧归属逻辑按 seq 走 turn 窗口，把它们都标成 owner=260。此后才是 turn 252…272…279 的真实节点（turn 256 的首节点在表面 idx 99 = seq 12344）。
+- 压缩后：idx0 仍是 system/message（owner 260）、idx1 = 新检查点 seq 14616（null）、idx2… = turn 273…279。于是面板“轮次”显示 [260] + [273…279]；260 是幽灵（只有 1 个节点、即系统提示，tokens≈7605）。
+
+**根因**：`attributeTurns()` 把 turn 窗口里出现的所有表面节点都归给该轮。turn 260 内发生过检查点压缩（seq 12805）与系统提示替换（seq 12809），它们的 seq 在 turn 260 窗口里、在表面上却排在最前。用户输入 256–272 → `locateByTurns` 第一个命中是 idx0（owner 260）→ `snapBalanced` 仍 0 → `skipSystemPrefix` 越过 idx0 系统提示 → 落在 idx1（旧检查点，owner 260）→ 终点 idx492（turn 272 末节点）→ 实际替换 idx1..492（492 节点）。若从 turn 256 的真实首节点 idx99 起算应为 idx99..492（394 节点）。多压的 98 个节点 = idx1 旧检查点 1 + turn 252(29) + 253(31) + 254(15) + 255(22)。即：**多压了 252–255 四轮 + 吞掉上一份检查点**（检查点被并入新摘要属预期，但 252–255 本不在选区）。原件仍在日志中（shadowed，可回看/检索）。
+
+**修复**（`lib/range.js` `attributeTurns`）：
+- `system/message` / `developer/message` → owner `null`；
+- `user/message` 且 `data.source.kind === 'compact-checkpoint'` → owner `null`（即使在 turn 窗口内创建）。
+- 用真实日志压缩前状态回放验证：修复后 owners 为 252..279 连续、`locateByTurns(256,272)` → idx99（seq 12344，user/message）..idx492（seq 13786），394 节点；不再是 492。
+- 新增回归用例（tests/run.mjs 组 2b）：system/developer/checkpoint 在 turn 窗口内均为 null；locateByTurns(10,11) 从真实节点开始；planFold 集成起点为真实节点而非前缀。
+- **仍存在的体验缺口**：面板输入区间后、执行前的按钮只显示用户输入的 `turn 256-272`（以及快照的“已选”），不显示吸附/实际范围；实际范围只在执行后的结果里出现（这就是用户当时没法在执行前发现 252 的原因）。后续可加“预演”按钮。
+- 0.1.20 已发布；运行中的 web 需重启宿主加载新 `lib/range.js`。
